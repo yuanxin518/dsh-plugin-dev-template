@@ -7,7 +7,7 @@
 
 | 路径 | 职责 | 维护要点 |
 |---|---|---|
-| `docs/` | 说明文档 | `01` 是 UI 库与布局构成总纲；改布局/库就改它 |
+| `docs/` | 说明文档 | `01` 是 UI 库与布局构成总纲；`06` 是「DSH 能力 → 做到的 UI/行为」逐条规范（改能力调用必须同步）；改布局/库就改 `01` |
 | `templates/A-native-split/` | 形态A 最小骨架（无业务） | 保持**零构建、零第三方依赖**；只留布局骨架 |
 | `templates/B-design-system/` | 形态B 最小骨架 | 保持**可 `pnpm i && node build.mjs` 构建**；`ui.jsx`/`styles.css` 是可复用设计系统 |
 | `reference/global-issue-agent/` | 形态A 真实源码快照（只读对照） | 上游真实插件变更时重新同步（见 §4） |
