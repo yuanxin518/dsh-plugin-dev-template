@@ -1,4 +1,4 @@
-import { normalizeArtifactType } from './spec.mjs';
+import { normalizeArtifactType, normalizeClarifications } from './spec.mjs';
 
 function extensionText(extensions) {
   return Array.isArray(extensions) && extensions.length > 0 ? extensions.join(', ') : '不限';
@@ -12,7 +12,7 @@ function itemTypeText(item) {
 /**
  * 生成前注入任务提示词：把预期文件名、类型、内容要求写成硬约束。
  * @param {object|null} spec 归一化后的 artifactSpec
- * @param {{presentTool?: boolean}} [options]
+ * @param {{presentTool?: boolean, clarifications?: object|object[]}} [options]
  */
 export function buildGenerationPrompt(spec, options = {}) {
   const presentTool = options.presentTool !== false;
@@ -46,12 +46,43 @@ export function buildGenerationPrompt(spec, options = {}) {
     });
   }
 
+  const clarifications = normalizeClarifications(options.clarifications);
+  if (clarifications.length > 0) {
+    lines.push('- 已确认的对话选择（必须遵守）：');
+    clarifications.forEach((entry, index) => {
+      const title = [entry.header, entry.question].filter(Boolean).join(' · ') || `确认项 ${index + 1}`;
+      lines.push(`  - ${title}`);
+      if (entry.options.length > 0) {
+        lines.push(`    可选：${entry.options.map((option) => option.label).join(' / ')}`);
+      }
+      if (entry.selected.length > 0) {
+        lines.push(`    选择：${entry.selected.join('、')}`);
+      }
+      if (entry.supplement) {
+        lines.push(`    补充：${entry.supplement}`);
+      }
+    });
+    lines.push('- 补充内容中明确提到的文件同样必须生成，并按其中给出的文件名命名。');
+  }
+
   lines.push('- 命名规则：文件名逐字一致；不要加日期前缀、序号、版本号或“最终版”等额外词；大小写不敏感。');
   lines.push(presentTool
     ? '- 交付规范：生成真实文件后，必须调用 `present` 工具声明输出文件，并在总结中附带文件真实路径。'
     : '- 交付规范：生成真实文件后，必须声明输出文件路径，并在总结中附带文件真实路径。');
 
   return lines.join('\n');
+}
+
+/**
+ * 用户选完选项、补充内容之后，生成一条可直接发回会话的“更新后产物要求”消息。
+ * 用于宿主在不重新生成整段任务提示词的情况下，把最新确认同步给模型。
+ */
+export function buildClarificationMessage(spec, clarifications, options = {}) {
+  return [
+    buildGenerationPrompt(spec, { ...options, clarifications }),
+    '',
+    '以上为本次确认后的最终产物要求，请据此继续；已经生成的旧文件如命名不符，请按上述名称重命名或重新生成。',
+  ].join('\n');
 }
 
 /**

@@ -165,18 +165,236 @@ export function inferArtifactSpecFromText(text) {
   };
 }
 
+function asArray(value) {
+  if (Array.isArray(value)) return value;
+  if (value === null || value === undefined || value === '') return [];
+  return [value];
+}
+
+function normalizeClarification(raw, index = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const options = asArray(raw.options)
+    .map((option, optionIndex) => {
+      if (typeof option === 'string') {
+        const label = option.trim();
+        return label ? { id: `o${optionIndex + 1}`, label } : null;
+      }
+      const label = String(option?.label ?? option?.value ?? option?.name ?? '').trim();
+      if (!label) return null;
+      return {
+        id: String(option?.id ?? option?.value ?? `o${optionIndex + 1}`),
+        label,
+        description: String(option?.description ?? '').trim(),
+      };
+    })
+    .filter(Boolean);
+  const selected = asArray(raw.selected ?? raw.selection ?? raw.answer ?? raw.value)
+    .map((value) => (typeof value === 'string'
+      ? value.trim()
+      : String(value?.label ?? value?.value ?? value?.name ?? '').trim()))
+    .filter(Boolean);
+  const supplement = String(raw.supplement ?? raw.custom ?? raw.text ?? raw.textAnswer ?? raw.note ?? '').trim();
+  const question = String(raw.question ?? raw.title ?? raw.prompt ?? '').trim();
+  const header = String(raw.header ?? '').trim();
+  if (!question && !header && options.length === 0 && selected.length === 0 && !supplement) return null;
+  return {
+    id: String(raw.id ?? raw.questionId ?? `q${index + 1}`),
+    header,
+    question,
+    options,
+    selected: [...new Set(selected)],
+    supplement,
+  };
+}
+
+/**
+ * 兼容“先选项、后补充内容”的对话答复。
+ * 支持两种输入：
+ * - `{ questions, answers }`：DSH / yaml-workbench 的提问与答复结构；
+ * - 直接传 `[{ question, options, selected, custom }]`。
+ */
+export function normalizeClarifications(input) {
+  if (!input) return [];
+  if (Array.isArray(input)) {
+    return input.map((item, index) => normalizeClarification(item, index)).filter(Boolean);
+  }
+  if (typeof input !== 'object') return [];
+  if (Array.isArray(input.questions) || Array.isArray(input.answers)) {
+    const questions = Array.isArray(input.questions) ? input.questions : [];
+    const answers = Array.isArray(input.answers) ? input.answers : [];
+    const answerById = new Map(answers.map((answer) => [
+      String(answer?.id ?? answer?.questionId ?? ''),
+      answer,
+    ]));
+    return questions
+      .map((question, index) => {
+        const answer = answerById.get(String(question?.id ?? '')) || answers[index] || {};
+        return normalizeClarification({
+          ...question,
+          selected: answer.selected ?? answer.selection ?? answer.answer ?? question.selected,
+          custom: answer.custom ?? answer.supplement ?? answer.text ?? question.custom,
+        }, index);
+      })
+      .filter(Boolean);
+  }
+  return [normalizeClarification(input, 0)].filter(Boolean);
+}
+
+/** 把原始任务与对话澄清拼成一段可读文本，供规格推断/日志使用。 */
+export function composeTaskText({ prompt = '', clarifications } = {}) {
+  const blocks = [];
+  const text = String(prompt ?? '').trim();
+  if (text) blocks.push(`原始任务：\n${text}`);
+
+  const list = normalizeClarifications(clarifications);
+  if (list.length > 0) {
+    const lines = ['对话澄清（选项 + 补充）：'];
+    list.forEach((entry, index) => {
+      const title = [entry.header, entry.question].filter(Boolean).join(' · ') || `确认项 ${index + 1}`;
+      lines.push(`${index + 1}. ${title}`);
+      if (entry.options.length > 0) {
+        lines.push(`   可选：${entry.options.map((option) => option.label).join(' / ')}`);
+      }
+      if (entry.selected.length > 0) {
+        lines.push(`   选择：${entry.selected.join('、')}`);
+      }
+      if (entry.supplement) {
+        lines.push(`   补充：${entry.supplement}`);
+      }
+    });
+    blocks.push(lines.join('\n'));
+  }
+
+  return blocks.join('\n\n');
+}
+
+const FILE_EXT_RE = /\.(?:docx?|xlsx?|pptx?|pdf|md|markdown|html?|txt|png|jpe?g|webp|svg|csv|json|ya?ml|js|mjs|cjs|ts|tsx|jsx|py|go|ps1|sh)\b/i;
+const BARE_FILE_RE = /(?:^|[\s，。；、：:（("'`])([^\s，。；、：:（）()"'`<>]+?\.[a-z0-9]{1,8})/giu;
+
+function cleanMention(raw) {
+  let name = String(raw ?? '').replace(/^[\s"'`]+|[\s"'`]+$/g, '').trim();
+  name = name.replace(/\\/g, '/').split('/').pop()?.trim() ?? '';
+  const lead = /^(?:再|另外|还要|还需|需要|请|帮我|生成|输出|补充|添加|以及|和|与|并且|并|另|外|一份|一个|加(?=一份|一个|个|份)|补(?=一份|一个|个|份))+/u;
+  let previous;
+  do {
+    previous = name;
+    name = name.replace(lead, '').trim();
+  } while (name !== previous);
+  return name;
+}
+
+/** 从补充内容中提取明确写出的文件名（保守：只认带已知扩展名的）。 */
+export function extractFileMentions(text) {
+  const source = String(text ?? '');
+  const found = [];
+  const seen = new Set();
+  for (const match of source.matchAll(BARE_FILE_RE)) {
+    const name = cleanMention(match[1]);
+    if (!name || !FILE_EXT_RE.test(name)) continue;
+    const key = normalizeForCompare(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const type = classifyFileType(name);
+    const ext = extensionOf(name);
+    found.push({
+      name,
+      type,
+      extensions: ext ? [ext] : [...(DEFAULT_EXTENSIONS[type] || [])],
+    });
+  }
+  return found;
+}
+
+/**
+ * 把“选项 + 补充内容”并入产物规格：
+ * - 产物/格式/类型类问题的选项会更新 spec.type；
+ * - 补充内容会写入 description，并提取其中明确写出的文件名加入 items。
+ */
+export function applyClarifications(spec, clarifications) {
+  const list = normalizeClarifications(clarifications);
+  if (list.length === 0) return spec;
+
+  const base = spec && typeof spec === 'object' ? spec : inferArtifactSpecFromText('');
+  const next = {
+    ...base,
+    type: normalizeArtifactType(base.type),
+    extensions: [...(base.extensions || [])],
+    items: (Array.isArray(base.items) ? base.items : []).map((item) => ({ ...item })),
+    source: 'human',
+  };
+  const notes = [];
+
+  function addMention(mention, sourceText) {
+    const exists = next.items.some((item) => (
+      normalizeForCompare(item?.name) === normalizeForCompare(mention.name)
+    ));
+    if (exists) return;
+    next.items.push({
+      name: mention.name,
+      type: mention.type,
+      extensions: mention.extensions,
+      description: `来自对话补充：${sourceText}`.slice(0, 200),
+      required: true,
+    });
+  }
+
+  for (const entry of list) {
+    const questionText = `${entry.header} ${entry.question}`;
+    const isArtifactQuestion = /产物|格式|类型|文件|交付|输出|附件/.test(questionText);
+
+    if (isArtifactQuestion) {
+      for (const label of entry.selected) {
+        const type = normalizeArtifactType(label);
+        if (type !== 'other' && ARTIFACT_TYPES.includes(type)) {
+          next.type = type;
+          next.extensions = [...(DEFAULT_EXTENSIONS[type] || [])];
+          break;
+        }
+      }
+    } else if (entry.selected.length > 0) {
+      notes.push(`已选：${entry.selected.join('、')}`);
+    }
+
+    for (const label of entry.selected) {
+      for (const mention of extractFileMentions(label)) addMention(mention, label);
+    }
+
+    if (entry.supplement) {
+      notes.push(entry.supplement);
+      for (const mention of extractFileMentions(entry.supplement)) {
+        addMention(mention, entry.supplement);
+      }
+    }
+  }
+
+  if (notes.length > 0) {
+    const addition = notes.filter((note) => !String(next.description ?? '').includes(note));
+    if (addition.length > 0) {
+      next.description = [next.description, `补充要求：${addition.join('；')}`]
+        .filter(Boolean)
+        .join('\n');
+    }
+  }
+
+  return next;
+}
+
 /**
  * 归一化预期产物规格。
  * @param {object|null|undefined} rawSpec
- * @param {{prompt?: string, source?: 'ai'|'human'}} [options]
+ * @param {{prompt?: string, clarifications?: object|object[], source?: 'ai'|'human'}} [options]
  */
 export function normalizeArtifactSpec(rawSpec, options = {}) {
-  const prompt = String(options.prompt ?? '');
+  const clarifications = normalizeClarifications(options.clarifications);
+  const prompt = clarifications.length > 0
+    ? composeTaskText({ prompt: options.prompt, clarifications })
+    : String(options.prompt ?? '');
   const fallback = inferArtifactSpecFromText(prompt);
   const source = rawSpec?.source === 'human' ? 'human' : (options.source === 'human' ? 'human' : 'ai');
 
   if (!rawSpec || typeof rawSpec !== 'object' || Array.isArray(rawSpec)) {
-    return { ...fallback, source };
+    const base = { ...fallback, source };
+    return clarifications.length > 0 ? applyClarifications(base, clarifications) : base;
   }
 
   const firstItem = Array.isArray(rawSpec.items)
@@ -213,7 +431,8 @@ export function normalizeArtifactSpec(rawSpec, options = {}) {
     })
     .filter(Boolean);
 
-  return { type, extensions, description, items, source };
+  const result = { type, extensions, description, items, source };
+  return clarifications.length > 0 ? applyClarifications(result, clarifications) : result;
 }
 
 /** 带文件名的预期项，保留原 spec.items 下标。 */

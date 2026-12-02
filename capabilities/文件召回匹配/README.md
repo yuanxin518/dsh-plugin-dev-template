@@ -84,7 +84,12 @@ import {
 } from './capabilities/文件召回匹配/src/index.mjs';
 
 // 1) 归一化预期产物规格（用户设置优先，其次按任务文本推断）
-const spec = normalizeArtifactSpec(userSpec, { prompt: taskText, source: 'human' });
+//    如果任务来自“选项 + 补充内容”的提问，把 { questions, answers } 一并传入
+const spec = normalizeArtifactSpec(userSpec, {
+  prompt: taskText,
+  source: 'human',
+  clarifications: { questions, answers }, // answers: [{ id, selected, custom }]
+});
 
 // 2) 生成前：把约束拼进任务提示词
 const dispatchPrompt = [
@@ -237,7 +242,43 @@ const callModel = async ({ system, user, signal }) => {
 - **`present` 是 DSH 约定**：生成提示词里会要求调用；其他宿主可把这段替换成自己的声明方式。
 - **同名多文件**：精确匹配取第一个未占用候选；需要多版本时应在 `items` 里写不同文件名。
 
-## 10. 验证
+## 10. 对话是“选项 + 补充内容”的样式
+
+DSH / yaml-workbench 的提问通常是：先给几个选项，用户选完，再在同一个提问里补充内容。能力直接吃这个结构：
+
+```js
+const clarifications = {
+  questions: run.interaction.questions, // [{ id, question, header, options, multiSelect }]
+  answers,                              // [{ id, selected: ['Word'], custom: '再加一份风险清单.xlsx' }]
+};
+
+const spec = normalizeArtifactSpec(userSpec, {
+  prompt: taskText,
+  clarifications,
+});
+
+// 用户答复后，把更新后的产物要求发回会话
+const followUp = buildClarificationMessage(spec, clarifications);
+```
+
+规则：
+
+1. **产物/格式/类型类问题**的选项会更新 `spec.type` 和默认扩展名；其它问题的选择会写入 `description` 的补充要求。
+2. **补充内容**会写进 `description`；其中明确写出的文件名（如 `风险清单.xlsx`、反引号内文件名、`文件名：...`）会加入 `items`，参与精确召回。
+3. **AI 匹配**会带上已确认的选择与补充内容，并在 system prompt 里明确：这是内部匹配调用，不要向用户提问，信息不足就返回空匹配。
+4. **每次收到新答复都要重新归一化并重发 `buildClarificationMessage`**，不要只在首轮拼一次提示词；否则模型会按旧的文件清单生成。
+
+兼容的输入形态：
+
+```js
+// DSH / yaml-workbench
+{ questions: [...], answers: [{ id, selected: [...], custom: '...' }] }
+
+// 或者直接给澄清项
+[{ question: '选择产物格式', options: ['Word', 'Excel'], selected: ['Word'], supplement: '...' }]
+```
+
+## 11. 验证
 
 ```bash
 # 直接跑测试文件（无进程隔离，沙箱环境也可用）

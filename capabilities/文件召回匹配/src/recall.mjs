@@ -157,7 +157,7 @@ export function selectDeliverables({ deliverables, spec, matches }) {
 
 /**
  * 完整召回：精确 → AI 补充 → 类型兜底 → 合并 → 选择。
- * @param {{deliverables?: object[], spec?: object, ai?: {enabled?: boolean, callModel?: Function, minConfidence?: number, signal?: AbortSignal}}} input
+ * @param {{deliverables?: object[], spec?: object, ai?: {enabled?: boolean, callModel?: Function, minConfidence?: number, signal?: AbortSignal, clarifications?: object|object[]}}} input
  */
 export async function recallArtifacts({ deliverables, spec, ai } = {}) {
   const list = Array.isArray(deliverables) ? deliverables : [];
@@ -174,6 +174,7 @@ export async function recallArtifacts({ deliverables, spec, ai } = {}) {
       callModel: ai?.callModel,
       minConfidence: ai?.minConfidence ?? 0.6,
       signal: ai?.signal,
+      clarifications: ai?.clarifications,
     });
     for (const match of aiResult.matches) {
       usedPaths.add(deliverableKey(match.deliverable));

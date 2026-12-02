@@ -4,14 +4,18 @@ import assert from 'node:assert/strict';
 import {
   basenameOf,
   buildAiMatchPrompt,
+  buildClarificationMessage,
   buildGenerationPrompt,
   buildRepairPrompt,
   classifyFileType,
+  composeTaskText,
   deliverableKey,
+  extractFileMentions,
   guardAiMatches,
   mergeMatches,
   normalizeArtifactSpec,
   normalizeArtifactType,
+  normalizeClarifications,
   parseAiMatchJson,
   recallArtifacts,
   recallArtifactsWithAi,
@@ -226,4 +230,93 @@ test('无规格时回退到 presented 列表', () => {
   const selected = selectDeliverables({ deliverables: DELIVERABLES, spec: null, matches: [] });
   assert.equal(selected.length, DELIVERABLES.length);
   assert.equal(selected[0].matched, 'presented');
+});
+
+const CLARIFICATIONS = {
+  questions: [{
+    id: 'format',
+    header: '产物',
+    question: '选择产物格式',
+    options: [{ label: 'Word' }, { label: 'Excel' }],
+  }],
+  answers: [{
+    id: 'format',
+    selected: ['Word'],
+    custom: '再加一份风险清单.xlsx，内容至少包含风险项和责任人',
+  }],
+};
+
+test('对话澄清：兼容 questions/answers 的选项 + 补充结构', () => {
+  const list = normalizeClarifications(CLARIFICATIONS);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].question, '选择产物格式');
+  assert.deepEqual(list[0].selected, ['Word']);
+  assert.match(list[0].supplement, /风险清单\.xlsx/);
+
+  const text = composeTaskText({ prompt: '整理本周工作，生成周报', clarifications: CLARIFICATIONS });
+  assert.match(text, /原始任务/);
+  assert.match(text, /选择：Word/);
+  assert.match(text, /补充：再加一份风险清单\.xlsx/);
+});
+
+test('补充内容提取文件名：支持“再加一份”、反引号和中文标点', () => {
+  const mentions = extractFileMentions('再加一份风险清单.xlsx 和 `进度表.xlsx`，另外 报告.docx。');
+  const names = mentions.map((item) => item.name);
+  assert.ok(names.includes('风险清单.xlsx'));
+  assert.ok(names.includes('进度表.xlsx'));
+  assert.ok(names.includes('报告.docx'));
+});
+
+test('规格归一化：产物类型选项生效，补充内容中的文件进入预期清单', () => {
+  const spec = normalizeArtifactSpec(null, {
+    prompt: '整理本周工作，生成周报',
+    clarifications: CLARIFICATIONS,
+  });
+
+  assert.equal(spec.type, 'word');
+  assert.match(spec.description, /补充要求/);
+  assert.ok(spec.items.some((item) => item.name === '风险清单.xlsx'));
+});
+
+test('生成提示词包含已确认的选项与补充内容', () => {
+  const spec = normalizeArtifactSpec(null, {
+    prompt: '整理本周工作，生成周报',
+    clarifications: CLARIFICATIONS,
+  });
+  const prompt = buildGenerationPrompt(spec, { clarifications: CLARIFICATIONS });
+
+  assert.match(prompt, /已确认的对话选择/);
+  assert.match(prompt, /选择：Word/);
+  assert.match(prompt, /补充：再加一份风险清单\.xlsx/);
+  assert.match(prompt, /风险清单\.xlsx/);
+});
+
+test('补充答复后可生成一条更新产物要求的回发消息', () => {
+  const spec = normalizeArtifactSpec(null, {
+    prompt: '整理本周工作，生成周报',
+    clarifications: CLARIFICATIONS,
+  });
+  const message = buildClarificationMessage(spec, CLARIFICATIONS);
+
+  assert.match(message, /最终产物要求/);
+  assert.match(message, /本周周报|Word/);
+  assert.match(message, /风险清单\.xlsx/);
+});
+
+test('AI 匹配提示词带确认选择，并明确禁止向用户提问', () => {
+  const spec = normalizeArtifactSpec({
+    type: 'word',
+    items: [{ name: '本周周报.docx', type: 'word', extensions: ['.docx'], description: '周报' }],
+  });
+  const prompt = buildAiMatchPrompt({
+    spec,
+    expected: [{ expectedIndex: 0, item: spec.items[0] }],
+    deliverables: DELIVERABLES,
+    clarifications: CLARIFICATIONS,
+  });
+
+  assert.match(prompt.system, /不要向用户提问/);
+  assert.match(prompt.system, /只输出 JSON/);
+  assert.match(prompt.user, /已确认的对话选择/);
+  assert.match(prompt.user, /选择：Word/);
 });

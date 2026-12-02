@@ -1,8 +1,13 @@
 name: 文件召回匹配
 id: file-recall-match
 version: 1.0.0
-summary: 在生成前用预期文件名与类型约束模型，召回阶段先做名称+类型全匹配，再用 AI 补充识别，最后校验缺失并生成补齐话术。
+summary: 在生成前用预期文件名与类型约束模型；兼容“选项 + 补充内容”的对话答复；召回阶段先做名称+类型全匹配，再用 AI 补充识别，最后校验缺失并生成补齐话术。
 stages:
+  - id: clarify
+    name: 对话澄清
+    entry: normalizeArtifactSpec / buildClarificationMessage
+    input: [questions, answers]
+    output: 更新后的 artifactSpec 与回发消息
   - id: generate
     name: 生成约束
     entry: buildGenerationPrompt
@@ -26,6 +31,7 @@ inputs:
   - artifactSpec
   - deliverables
   - callModel
+  - clarifications
 outputs:
   - selectedDeliverables
   - matches

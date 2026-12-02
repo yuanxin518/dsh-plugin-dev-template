@@ -4,11 +4,14 @@ import {
   extensionOf,
   nameContainsExpected,
   normalizeArtifactType,
+  normalizeClarifications,
   typeMatches,
 } from './spec.mjs';
 
 export const AI_MATCH_SYSTEM_PROMPT = [
   '你是「文件召回匹配器」。只判断候选文件是否就是预期产物，不评价内容质量。',
+  '',
+  '这是内部匹配调用：不要向用户提问，不要请求补充，不要调用工具；只输出 JSON。信息不足就返回空匹配。',
   '',
   '判断一个候选是否匹配某个预期，必须同时满足：',
   '1. 候选文件名（不含目录）至少要包含预期文件名的主干（去掉扩展名）。例如预期“本周周报.docx”，候选“20261202_本周周报_v2.docx”可以；候选“会议纪要.docx”不可以。',
@@ -32,9 +35,20 @@ function extensionText(item) {
 
 /**
  * 构造 AI 补充召回提示词。
- * @param {{spec: object, expected: Array<{expectedIndex: number, item: object}>, deliverables: object[]}} input
+ * @param {{spec: object, expected: Array<{expectedIndex: number, item: object}>, deliverables: object[], clarifications?: object|object[]}} input
  */
-export function buildAiMatchPrompt({ spec, expected, deliverables }) {
+export function buildAiMatchPrompt({ spec, expected, deliverables, clarifications }) {
+  const confirmed = normalizeClarifications(clarifications);
+  const confirmationLines = confirmed.map((entry, index) => {
+    const title = [entry.header, entry.question].filter(Boolean).join(' · ') || `确认项 ${index + 1}`;
+    const lines = [`- ${title}`];
+    if (entry.options.length > 0) {
+      lines.push(`  可选：${entry.options.map((option) => option.label).join(' / ')}`);
+    }
+    if (entry.selected.length > 0) lines.push(`  选择：${entry.selected.join('、')}`);
+    if (entry.supplement) lines.push(`  补充：${entry.supplement}`);
+    return lines.join('\n');
+  });
   const expectedLines = expected.map(({ expectedIndex, item }, index) => {
     return `${index + 1}. expectedIndex=${expectedIndex}；文件名：${item.name}；类型：${normalizeArtifactType(item.type)}；允许扩展名：${extensionText(item)}；内容要求：${item.description || '按任务要求'}`;
   });
@@ -46,6 +60,9 @@ export function buildAiMatchPrompt({ spec, expected, deliverables }) {
   return {
     system: AI_MATCH_SYSTEM_PROMPT,
     user: [
+      ...(confirmationLines.length > 0
+        ? ['## 已确认的对话选择（作为匹配依据，必须遵守）', ...confirmationLines, '']
+        : []),
       '## 预期产物',
       ...(expectedLines.length > 0 ? expectedLines : ['（无）']),
       '',
@@ -133,7 +150,7 @@ export function guardAiMatches({ parsed, expected, deliverables, minConfidence =
 /**
  * AI 补充召回：只喂“未命中的带名预期”和“未被占用的候选”。
  * 失败时降级为空结果，不影响精确召回。
- * @param {{spec: object, expected: Array<{expectedIndex: number, item: object}>, deliverables: object[], usedPaths?: Set<string>, callModel?: Function, minConfidence?: number, signal?: AbortSignal}} input
+ * @param {{spec: object, expected: Array<{expectedIndex: number, item: object}>, deliverables: object[], usedPaths?: Set<string>, callModel?: Function, minConfidence?: number, signal?: AbortSignal, clarifications?: object|object[]}} input
  */
 export async function recallArtifactsWithAi({
   spec,
@@ -143,6 +160,7 @@ export async function recallArtifactsWithAi({
   callModel,
   minConfidence = 0.6,
   signal,
+  clarifications,
 }) {
   const used = usedPaths instanceof Set ? usedPaths : new Set();
   const candidates = (Array.isArray(deliverables) ? deliverables : [])
@@ -157,7 +175,12 @@ export async function recallArtifactsWithAi({
     return { matches: [], rejected: [], error: 'callModel_missing', prompt: null };
   }
 
-  const prompt = buildAiMatchPrompt({ spec, expected: namedExpected, deliverables: candidates });
+  const prompt = buildAiMatchPrompt({
+    spec,
+    expected: namedExpected,
+    deliverables: candidates,
+    clarifications,
+  });
   try {
     const raw = await callModel({ system: prompt.system, user: prompt.user, signal });
     const parsed = parseAiMatchJson(raw);
