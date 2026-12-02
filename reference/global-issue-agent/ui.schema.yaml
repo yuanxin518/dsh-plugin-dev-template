@@ -1,0 +1,96 @@
+# @local/dsh-global-issue-agent 声明式 UI 结构定义
+# 参照两栏工作台视觉结构：顶部状态栏 + 左侧提案队列 + 右侧详情与内嵌底栏输入
+version: 1
+
+header:
+  title: Agent全局任务代理
+  titleEn: Agent Global Task Proxy
+  modelPrefix: 已配置模型
+  modelPrefixEn: Model
+  configButton: 配置
+  configButtonEn: Settings
+
+layout:
+  type: split-workbench
+  leftWidth: 360px
+  gap: 16px
+
+leftColumn:
+  queueCard:
+    title: 提案队列
+    titleEn: Proposals
+    subtitle: 待批优先 · 支持多选并发审批
+    subtitleEn: Pending first · multi-select batch approval
+    defaultFilter: all
+    tabs:
+      - key: pending_human
+        label: 待批
+        labelEn: Pending
+      - key: running
+        label: 执行中
+        labelEn: Running
+      - key: completed
+        label: 已完成
+        labelEn: Done
+      - key: all
+        label: 全部
+        labelEn: All
+    batchActionLabel: 批量确认推进
+    batchActionLabelEn: Batch Confirm
+    refreshLabel: 刷新
+    refreshLabelEn: Refresh
+
+  controlCard:
+    autoAdvanceToggle: 审批后跳下一条
+    autoAdvanceToggleEn: Auto-next after confirm
+    primaryAction: 确认推进
+    primaryActionEn: Confirm & Run
+    reDispatchAction: 重新执行对话
+    reDispatchActionEn: Re-run Session
+
+rightColumn:
+  detailHeader:
+    accentBar: true
+    showStepper: true
+    steps:
+      - key: triage
+        label: 分诊
+        labelEn: Triage
+      - key: approval
+        label: 审批
+        labelEn: Approval
+      - key: execute
+        label: 执行
+        labelEn: Execute
+      - key: deliver
+        label: 产物
+        labelEn: Deliver
+
+  # 详情区按 priority 控制视觉重心：high 默认展开置顶，low 默认收起降权
+  detailSections:
+    - id: deliverables
+      title: 输出产物
+      titleEn: Deliverables
+      priority: high
+      defaultOpen: true
+    - id: summary
+      title: 执行结果
+      titleEn: Execution Result
+      priority: medium
+      defaultOpen: true
+    - id: routingEvidence
+      title: 路由依据 (YAML)
+      titleEn: Routing Evidence (YAML)
+      priority: low
+      defaultOpenWhen: [pending_human, failed]
+    - id: auditAndFiles
+      title: 原始输入与审计留痕
+      titleEn: Prompt, Steps & Files
+      priority: low
+      defaultOpen: false
+
+  composerDock:
+    placeholder: 输入新的全局问题或提案，回车直接分诊与产物分析…
+    placeholderEn: Describe a new global issue or proposal… (Enter to triage)
+    submitLabel: 生成
+    submitLabelEn: Submit

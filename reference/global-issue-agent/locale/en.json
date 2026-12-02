@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent Global Task Proxy",
+    "description": "Connects to ctx.llm and native session controls with configurable model selection (defaulting to ctx.llm). Automatically analyzes target workspace routing as well as expected deliverable types and content descriptions, creates real DSH conversations for high-confidence items while holding uncertain ones for human confirmation, extracts output deliverables, and previews them through DSH's native right-sidebar document preview."
+  }
+}

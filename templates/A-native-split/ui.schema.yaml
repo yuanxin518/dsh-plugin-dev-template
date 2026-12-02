@@ -1,0 +1,63 @@
+# 形态A · 原生分栏工作台 —— 声明式 UI 结构定义
+# 客户端会读取本文件并与内置 FALLBACK_UI_SCHEMA 合并；改这里即可调布局与文案。
+# 结构对照 reference/global-issue-agent/ui.schema.yaml（更完整的版本）。
+version: 1
+
+header:
+  title: __DISPLAY_ZH__
+  titleEn: __DISPLAY_EN__
+  modelPrefix: 模型
+  modelPrefixEn: Model
+
+layout:
+  type: split-workbench
+  leftWidth: 360px
+  gap: 16px
+
+leftColumn:
+  queueCard:
+    title: 任务队列
+    titleEn: Queue
+    subtitle: 待办优先
+    subtitleEn: Pending first
+
+rightColumn:
+  detailHeader:
+    accentBar: true
+    showStepper: true
+    steps:
+      - key: triage
+        label: 分诊
+        labelEn: Triage
+      - key: approval
+        label: 审批
+        labelEn: Approval
+      - key: execute
+        label: 执行
+        labelEn: Execute
+      - key: deliver
+        label: 产物
+        labelEn: Deliver
+
+  detailSections:
+    - id: deliverables
+      title: 输出产物
+      titleEn: Deliverables
+      priority: high
+      defaultOpen: true
+    - id: summary
+      title: 执行结果
+      titleEn: Result
+      priority: medium
+      defaultOpen: true
+    - id: routing
+      title: 依据与配置
+      titleEn: Evidence
+      priority: low
+      defaultOpen: false
+
+  composerDock:
+    placeholder: 描述一个新任务，回车提交…
+    placeholderEn: Describe a new task…
+    submitLabel: 提交
+    submitLabelEn: Submit

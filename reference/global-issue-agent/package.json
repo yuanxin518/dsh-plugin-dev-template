@@ -1,0 +1,51 @@
+{
+  "name": "@local/dsh-global-issue-agent",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Global issue and proposal triage agent that classifies incoming prompts via ctx.llm, analyzes expected artifact types and descriptions, routes issues to target workspaces to start DSH conversations, holds uncertain items for human triage, and previews output deliverables using DSH native preview.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "helpers.mjs",
+    "yaml.mjs",
+    "ui.schema.yaml",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "notes",
+    "issue",
+    "AGENTS.md"
+  ],
+  "scripts": {
+    "test": "node --test helpers.test.mjs client.test.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-sidebar-documentpreview"
+      ]
+    }
+  }
+}

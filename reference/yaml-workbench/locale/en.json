@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Feature workbench",
+    "description": "YAML-driven sidebar workbench: click a feature card, fill the form, and a task starts in the \"Feature workbench\" workspace bound to its own DSH conversation. Task history links straight to that conversation, and tasks waiting for your answer or approval show as pending."
+  }
+}

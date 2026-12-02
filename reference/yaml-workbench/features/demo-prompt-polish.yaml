@@ -1,0 +1,45 @@
+version: 1
+id: demo-prompt-polish
+name: 工作纪要润色（Prompt 示例）
+category: 文档处理
+description: 输入零散工作记录，按指定风格整理为结构化汇报（纯 Prompt 模板模式）。
+
+inputs:
+  - key: raw_notes
+    label: 原始工作记录
+    type: textarea
+    required: true
+    rows: 6
+    placeholder: 粘贴今天的任务进展、遇到的问题或会议纪要…
+  - key: tone
+    label: 输出风格
+    type: select
+    default: 专业精炼
+    options:
+      - 专业精炼
+      - 向上汇报版
+      - 通俗易懂
+  - key: include_risks
+    label: 是否单列风险与待办
+    type: boolean
+    default: true
+
+process:
+  kind: prompt
+  showSteps: true
+  prompt:
+    system: |
+      你是一名严谨的工程项目助理。请严格依据用户提供的原始记录进行整理，不得编造未提及的数据或结论。
+    template: |
+      请以「{{tone}}」风格整理以下工作记录（是否单列风险与待办：{{include_risks}}）：
+
+      {{raw_notes}}
+
+output:
+  format: markdown
+  schemaHints: |
+    请使用清晰的 Markdown 分段输出：
+    1. 核心进展
+    2. 问题与风险（如有）
+    3. 下一步计划
+  saveDeliverables: false

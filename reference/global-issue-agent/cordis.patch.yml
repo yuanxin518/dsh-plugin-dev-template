@@ -1,0 +1,4 @@
+- insert:
+    - id: global-issue-agent
+      name: '@local/dsh-global-issue-agent'
+      config: {}

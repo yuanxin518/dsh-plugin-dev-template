@@ -1,0 +1,7 @@
+- insert:
+    - id: yaml-workbench
+      name: '@local/dsh-yaml-workbench'
+      config:
+        defaultPreset: ''
+        historyLimit: 50
+        autoApprove: true
