@@ -1,0 +1,10 @@
+{
+  "matches": [
+    {
+      "candidateId": "d0",
+      "expectedIndex": 0,
+      "confidence": 0.92,
+      "reason": "文件名包含“本周周报”，类型为 docx"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "C:\\work\\20261202_本周周报_v2.docx",
+    "fileType": "word",
+    "source": "presented"
+  },
+  {
+    "path": "C:\\work\\风险清单.xlsx",
+    "fileType": "excel",
+    "source": "presented"
+  },
+  {
+    "path": "C:\\work\\会议纪要.docx",
+    "fileType": "word",
+    "source": "referenced"
+  },
+  {
+    "path": "C:\\work\\本周周报.pdf",
+    "fileType": "pdf",
+    "source": "presented"
+  }
+]

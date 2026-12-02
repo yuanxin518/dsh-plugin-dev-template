@@ -1,0 +1,45 @@
+name: 文件召回匹配
+id: file-recall-match
+version: 1.0.0
+summary: 在生成前用预期文件名与类型约束模型，召回阶段先做名称+类型全匹配，再用 AI 补充识别，最后校验缺失并生成补齐话术。
+stages:
+  - id: generate
+    name: 生成约束
+    entry: buildGenerationPrompt
+    output: 任务提示词片段
+  - id: recall-exact
+    name: 精确召回
+    entry: recallExact
+    input: [artifactSpec, deliverables]
+    output: exactMatches
+  - id: recall-ai
+    name: AI 补充召回
+    entry: recallArtifactsWithAi
+    input: [artifactSpec, deliverables, unmatchedExpected, callModel]
+    output: aiMatches
+  - id: validate
+    name: 缺失校验
+    entry: validateArtifacts
+    input: [artifactSpec, selectedDeliverables]
+    output: [passed, expected, missing, report]
+inputs:
+  - artifactSpec
+  - deliverables
+  - callModel
+outputs:
+  - selectedDeliverables
+  - matches
+  - missing
+  - report
+hostHooks:
+  - name: callModel
+    required: false
+    description: 宿主提供，签名为 ({ system, user, signal }) => Promise<string>；缺省时只做精确匹配与类型兜底
+  - name: present
+    required: false
+    description: 生成提示词会要求模型用宿主的 present 工具声明产物；能力本身不调用工具
+tags:
+  - artifact
+  - recall
+  - prompt
+  - ai-match

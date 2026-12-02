@@ -5,6 +5,8 @@
 >
 > 读法：先看下面两张布局图 → 想看细节看 `docs/02`/`docs/03` → 想知道「每个区域到底调了 DSH 什么能力」看
 > **[`docs/06-DSH能力与UI映射.md`](docs/06-DSH能力与UI映射.md)**（核心规范）。
+>
+> 另有 [`capabilities/`](capabilities/) 沉淀**可复用的单能力实现**（不是完整插件），每个能力一个中文文件夹。
 
 ---
 
@@ -98,13 +100,28 @@ dsh-plugin-dev-template/
 ├─ templates/
 │  ├─ A-native-split/              形态A 骨架 + LAYOUT.md（布局说明）
 │  └─ B-design-system/             形态B 骨架 + LAYOUT.md（布局说明）
+├─ capabilities/                    单能力实现库（每个能力一个中文文件夹）
+│  ├─ README.md                     能力索引与目录约定
+│  └─ 文件召回匹配/                 生成约束 + 精确召回 + AI 补充召回
 ├─ reference/                      两插件完整源码（布局与调用的现实版）
 └─ scaffold/new-plugin.mjs         一键生成
 ```
 
 ---
 
-## 四、5 分钟上手
+## 四、能力库（单能力实现）
+
+`capabilities/` 存放“不是完整插件、但可被插件复用”的单个能力。每个能力一个中文文件夹，自带 README、提示词、schema、实现、示例和 `node:test`。
+
+| 能力 | 作用 |
+|---|---|
+| [文件召回匹配](capabilities/文件召回匹配/) | 生成前用预期文件名 + 类型约束模型；召回时先做名称 + 类型全匹配，再用 AI 按“至少包含 xxx、类型必须是 xxx”补充识别，最后校验缺失并生成补齐话术 |
+
+新增能力按 [`capabilities/README.md`](capabilities/README.md) 的目录约定走；实现保持宿主无关，模型/文件/会话通过参数注入。
+
+---
+
+## 五、5 分钟上手
 
 ```bash
 node scaffold/new-plugin.mjs A my-panel --zh "我的面板" --en "My Panel" --out ./plugins/my-panel

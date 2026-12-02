@@ -1,0 +1,19 @@
+{
+  "type": "word",
+  "extensions": [".docx"],
+  "description": "Word 周报，至少包含本周进展、风险、下周计划",
+  "items": [
+    {
+      "name": "本周周报.docx",
+      "type": "word",
+      "extensions": [".docx"],
+      "description": "本周进展、风险、下周计划"
+    },
+    {
+      "name": "风险清单.xlsx",
+      "type": "excel",
+      "extensions": [".xlsx"],
+      "description": "风险项、影响、责任人、截止时间"
+    }
+  ]
+}

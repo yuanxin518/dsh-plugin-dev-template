@@ -1,6 +1,7 @@
 # AGENTS.md · dsh工作台开发样例模板（仓库维护指南）
 
-> 本仓库把两种 DSH 插件工作台 UI 形态沉淀为「可复用骨架 + 完整范例 + 文档 + 生成脚本」。
+> 本仓库把两种 DSH 插件工作台 UI 形态沉淀为「可复用骨架 + 完整范例 + 文档 + 生成脚本」，
+> 并用 `capabilities/` 沉淀可复用的单能力实现。
 > 后续维护请守这份约定；改动后同步更新本文与相关 docs。
 
 ## 1. 维护结构（顶层职责）
@@ -13,6 +14,7 @@
 | `reference/global-issue-agent/` | 形态A 真实源码快照（只读对照） | 上游真实插件变更时重新同步（见 §4） |
 | `reference/yaml-workbench/` | 形态B 真实源码快照（只读对照） | 同上 |
 | `scaffold/new-plugin.mjs` | 一键生成脚本 | 改占位符约定要同步 `README` 与 `docs/04` |
+| `capabilities/` | 单能力实现库 | 每个能力一个中文文件夹；必须有 `README.md`、`capability.yaml`、`prompt/`、`schema/`、`src/`、`examples/`、`test/`；能力代码不得 import DSH 包 |
 
 ## 2. 占位符约定
 
@@ -42,18 +44,28 @@ robocopy <上游插件> <repo>/reference/<名称> /E /XD node_modules .git dist 
 
 再核对 `docs/02`、`docs/03` 里的行号/结构描述是否仍准确。
 
-## 5. 新增一种 UI 形态
+## 5. 新增单能力
+
+1. 建 `capabilities/<中文能力名>/`，按 `capabilities/README.md` 的结构补齐。
+2. 能力是“可复用实现”，不是插件：不 import DSH 包；模型/文件/会话通过参数注入。
+3. `prompt/` 放可直接复制的提示词；`schema/` 放输入输出 JSON Schema；`test/` 用 `node:test`。
+4. 在 `capabilities/README.md` 索引加一行；跑 `node "capabilities/<能力名>/test/<file>.test.mjs"`。
+5. 首次落地参考 `capabilities/文件召回匹配/`：生成约束 → 精确召回 → AI 补充 → 缺失校验。
+
+## 6. 新增一种 UI 形态
 
 1. 在 `templates/` 下加 `<C>-xxx/` 最小骨架；
 2. 在 `scaffold/new-plugin.mjs` 的 `ALIASES` 里加别名（如 `c`）；
 3. 在 `docs/` 加对应解剖文档，并在 `docs/01` 速览表加一行；
 4. 自测：scaffold 生成 + `node --check` / 构建。
 
-## 6. 自测清单（改完必跑）
+## 7. 自测清单（改完必跑）
 
 ```bash
 node scaffold/new-plugin.mjs A demo-a --out ./_t/demo-a
 node scaffold/new-plugin.mjs B demo-b --out ./_t/demo-b
 node --check ./_t/demo-a/index.js && node --check ./_t/demo-a/client.js
 # B 需在具备 esbuild/tailwind 的环境里：cd ./_t/demo-b && (pnpm i) && node build.mjs
+# 能力库：直接跑测试文件（无进程隔离，沙箱环境也可用）
+node "capabilities/文件召回匹配/test/file-recall.test.mjs"
 ```

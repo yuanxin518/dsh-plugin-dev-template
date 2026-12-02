@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsh-plugin-dev-template.local/schema/artifact-spec.schema.json",
+  "title": "ArtifactSpec",
+  "description": "预期产物规格：类型、允许扩展名、内容要求与按文件列出的预期清单。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["word", "excel", "ppt", "pdf", "markdown", "html", "code", "image", "text", "other"]
+    },
+    "extensions": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^\\.[a-z0-9]+$" },
+      "uniqueItems": true
+    },
+    "description": { "type": "string" },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "source": {
+      "type": "string",
+      "enum": ["ai", "human"]
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "预期文件名，建议含扩展名；只取 basename，不含目录。"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["word", "excel", "ppt", "pdf", "markdown", "html", "code", "image", "text", "other"]
+        },
+        "extensions": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\.[a-z0-9]+$" },
+          "uniqueItems": true
+        },
+        "description": { "type": "string" },
+        "required": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}
